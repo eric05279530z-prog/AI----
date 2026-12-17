@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>死訊頻道 VII • DEAD AIR 97.4</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <div id="ident" class="waiting">
+      <button id="launch" disabled>正在載入…</button>
+      <div id="emblem"><i></i><i></i><i></i><i></i><i></i></div>
+      <span>E　/　STUDIOS</span>
+    </div>
+    <div id="film">
+      <small id="shotLabel"></small>
+      <div id="caption"></div>
+      <div id="filmLine"></div>
+      <div id="veil"></div>
+      <button id="skip">跳過　Enter / A　›</button>
+    </div>
+    <div id="padStatus"></div>
+    <canvas id="view"></canvas><audio id="bgm_radio1" loop preload="auto"></audio>
+    <audio id="bgm_radio2" loop preload="auto"></audio>
+    <audio id="bgm_menu" loop preload="auto"></audio>
+    <audio id="bgm_freeroam" loop preload="auto"></audio>
+    <audio id="bgm_interior" loop preload="auto"></audio>
+    <audio id="bgm_wanted" loop preload="auto"></audio>
+    <audio id="bgm_credits" loop preload="auto"></audio>
+
+    <!-- 本地音樂上傳用隱藏 Input -->
+    <input type="file" id="local-music-input" accept="audio/*" hidden />
+
+    <div id="hud">
+      <div id="zone"></div>
+      <button id="rescue">↻　脫離卡死　H</button>
+      <div id="nav"></div>
+      <div id="info"></div>
+      <div id="stats"></div>
+      <canvas id="radar" width="320" height="320"></canvas>
+      <div id="talk"></div>
+      <div id="tip"></div>
+      <div id="dot">＋</div>
+      <div id="hit"></div>
+    </div>
+    <section id="panel">調校海岸頻率中…</section>
+    <noscript>請啟用 JavaScript 後重新載入。</noscript>
+  </body>
+</html>
