@@ -1347,15 +1347,15 @@ function spawnDrones() {
 }
 let audio,
   hasStarted = false,
-  stations = ["電台關閉", "97.4 • NIGHT DRIVE", "88.1 • LOW TIDE"];
+  stations = ["電台關閉", "97.4 • Flash FM", "88.1 • Worldwide FM"];
 const slotLabels = {
   menu: "主選單",
   freeroam: "城市漫遊",
   interior: "室內",
   wanted: "通緝追逐",
   credits: "片尾名單",
-  radioSong1: "電台 1",
-  radioSong2: "電台 2",
+  radioSong1: stations[1],
+  radioSong2: stations[2],
 };
 const pickedFiles = {};
 let previewSlot = null,
@@ -1372,12 +1372,12 @@ function soundInit() {
   } catch {}
 }
 function currentSlot() {
-  if (mode === "sound" && previewSlot) return previewSlot;
+  if (mode === "sound" && previewSlot) return previewSlot==="off"?null:previewSlot;
   if (mode === "intro" || !hasStarted) return "menu";
   if (mode === "credits" || mode === "epilogue") return "credits";
   if (mode === "cinema") return film?.kind === "opening" ? "menu" : "freeroam";
   if (heat > 0) return "wanted";
-  if (inside) return monitorSlot || "interior";
+  if (inside) return monitorSlot==="off"?null:monitorSlot || "interior";
   if (ride) return radio === 2 ? "radioSong2" : radio === 1 ? "radioSong1" : null;
   return "freeroam";
 }
@@ -1393,25 +1393,26 @@ function soundStep(now) {
   }
 }
 function switchCarRadioSong() {
-  radio = radio === 1 ? 2 : 1;
-  if (inside) monitorSlot = radio === 1 ? "radioSong1" : "radioSong2";
+  radio = (radio+1)%3;
+  if (inside) monitorSlot = radio ? "radioSong"+radio : "off";
   sfx.playChime(true);
-  say("♫ " + stations[radio] + (heat ? "　解除通緝後播放" : ""), 2.2);
+  say("♫ " + stations[radio] + (heat && radio ? "　解除通緝後播放" : ""), 2.2);
 }
 function soundPanel(home = false) {
   previewHome = home;
   mode = "sound";
   soundInit();
-  if (!previewSlot) previewSlot = home ? "menu" : ride ? "radioSong" + (radio || 1) : "freeroam";
+  if (!previewSlot) previewSlot = home ? "menu" : ride ? (radio?"radioSong"+radio:"off") : "freeroam";
   panel(
     "<h2>音樂控制室</h2>",
     '<div id="mix"></div><p id="trackname"></p><label>配樂音量　<input type="range" id="gain" min="0" max="100" value="' +
       Math.round(sfx.targetMusicVolume * 100) +
-      '"></label><p>E 動畫與主選單共用同一首配樂。點選場景試聽，再選本機音檔替換。檔案只在本次開啟時使用。<br>車內按 R 切換兩首電台，通緝配樂優先播放。</p>',
+      '"></label><p>E 動畫與主選單共用同一首配樂。點選場景試聽，再選本機音檔替換。檔案只在本次開啟時使用。<br>車內按 R 或搖桿 X 切換兩台或關閉，通緝配樂優先播放。</p>',
     [
       [
         "選本機音檔",
         () => {
+          if(previewSlot==="off")return;
           selectSlot = previewSlot;
           $("local-music-input").click();
         },
@@ -1437,12 +1438,26 @@ function soundPanel(home = false) {
     let b = document.createElement("button");
     b.innerText = (previewSlot === key ? "▶  " : "") + slotLabels[key];
     b.onclick = () => {
+      if(key.startsWith("radioSong")){
+        radio=Number(key.slice(-1));
+        if(inside)monitorSlot=key;
+      }
       previewSlot = key;
       soundPanel(home);
       sfx.tryPlay(key);
     };
     if (previewSlot === key) b.className = "selected";
     $("mix").append(b);
+  }
+  const off=document.createElement("button");
+  off.textContent="關閉電台";
+  off.onclick=()=>{radio=0;if(inside)monitorSlot="off";previewSlot="off";soundPanel(home)};
+  $("mix").append(off);
+  if(previewSlot==="off"){
+    off.className="selected";
+    $("btns").firstChild.disabled=true;
+    $("trackname").innerText="車載電台已關閉　／　保留遊戲音效與通緝配樂";
+    return;
   }
   $("trackname").innerText =
     slotLabels[previewSlot] + "　／　" + (pickedFiles[previewSlot] || sfx.audioEls[previewSlot].getAttribute("src"));
@@ -1664,6 +1679,13 @@ let firing = false,
   pressed = false;
 onkeydown = (e) => {
   let k = e.code;
+  if(mode==="director"){
+    if(e.metaKey||e.ctrlKey||e.altKey)return;
+    e.preventDefault?.();
+    keys[k]=true;
+    if(!e.repeat)directorKey(k);
+    return;
+  }
   if (mode === "cheats" && !e.repeat && /^Key[A-Z]$/.test(k)) {
     codeBuffer = (codeBuffer + k.slice(-1)).slice(-3);
     if (codeBuffer === "CAR") return summonCar();
@@ -1693,6 +1715,7 @@ onkeydown = (e) => {
     return resume();
   if (k == "KeyH" && ["play", "pause", "shop", "map", "cheats"].includes(mode)) return recoverPlayer();
   if (mode != "play") return;
+  if (k==="KeyU")return document.body.classList.toggle("hideGameHUD");
   if (glide && !["KeyP", "KeyM", "KeyH", "KeyJ", "KeyB"].includes(k)) return;
   if (k == "KeyJ") return soundPanel();
   if (k == "KeyI") {
@@ -1706,7 +1729,6 @@ onkeydown = (e) => {
   if (k == "KeyB") return say(save("manual") ? "手動存檔完成" : "儲存失敗");
   if (k == "KeyK") return cheats();
   if (k === "KeyV" && ride) {
-    overhead = false;
     tracking = !tracking;
     orbit = tilt = freeLook = 0;
     if (tracking) takeTime = 0;
@@ -1714,7 +1736,6 @@ onkeydown = (e) => {
     return;
   }
   if (k == "KeyC") {
-    overhead = false;
     tracking = false;
     viewMode = (viewMode + 1) % 3;
     tilt = orbit = 0;
@@ -1751,6 +1772,13 @@ onblur = () => {
 };
 
 onmousemove = (e) => {
+  if(mode==="director"){
+    if(document.pointerLockElement||e.buttons){
+      droneCam.yaw-=e.movementX*.0025;
+      droneCam.pitch=clamp(droneCam.pitch-e.movementY*.0025,-pi/2,pi/2);
+    }
+    return;
+  }
   if (mode != "play" || !(document.pointerLockElement || e.buttons)) return;
   if (inside) {
     roomYaw -= e.movementX * 0.0027;
@@ -1767,6 +1795,7 @@ onmousemove = (e) => {
   }
 };
 onmousedown = (e) => {
+  if(mode==="director")return lock();
   if (glide) return;
   if (e.target === $("rescue")) return;
   if (inside) {
@@ -1812,15 +1841,14 @@ function fire() {
   else sfx.playShot(gun === 1 ? 3 : 1);
   // 一般視角從準星選取目標，俯視時沿角色的正面射擊。
   let muzzle = p.clone().add(V(0, 1.32, 0));
-  let a = overhead ? muzzle : cam.position;
-  let d = overhead ? V(-sin(yaw), 0, -cos(yaw)) : cam.getWorldDirection(V());
+  let a = cam.position, d = cam.getWorldDirection(V());
   let len = wall(a, d, 140),
     enemy = null;
   for (const o of [...people, ...cops, ...drones]) {
     if (o.dead || !o.visible) continue;
     const pedestrian = o.life === undefined;
     const center = o.position.clone();
-    if (overhead && drones.includes(o)) center.y = muzzle.y;
+
     if (!drones.includes(o)) center.y += pedestrian ? 0.94 : 1;
     const shape = pedestrian
       ? new T.Box3().setFromCenterAndSize(center, V(0.86, 1.88, 0.86))
@@ -1837,16 +1865,6 @@ function fire() {
   if (limit < reach - 0.001) {
     enemy = null;
     end.copy(muzzle).addScaledVector(path, limit);
-  }
-  if (overhead && enemy && drones.includes(enemy)) {
-    end.copy(enemy.position);
-    const delta = end.clone().sub(muzzle),
-      range = delta.length(),
-      span = wall(muzzle, delta.normalize(), range);
-    if (span < range - 0.001) {
-      enemy = null;
-      end.copy(muzzle).addScaledVector(delta, span);
-    }
   }
   trace.geometry.setFromPoints([muzzle, end]);
   trace.visible = true;
@@ -2295,17 +2313,6 @@ function traffic(dt) {
   }
 }
 function cameraStep(dt) {
-  if (overhead) {
-    if (cam.fov !== 60) {
-      cam.fov = 60;
-      cam.updateProjectionMatrix();
-    }
-    cam.position.copy(p);
-    cam.position.y += skyHeight * (ride === plane ? 1.65 : ride ? 1.2 : 1);
-    cam.rotation.set(-pi / 2, yaw, 0, "YXZ");
-    hero.visible = !ride;
-    return;
-  }
   let air = ride === plane;
   if (ride) {
     freeLook -= dt;
@@ -2747,26 +2754,125 @@ function navStep(dt) {
     "　·　" +
     skyState[climate];
 }
-// 上帝視角只改變鏡頭，無敵由另一個選項控制。
-let overhead = false,
-  skyHeight = 28;
+// 導演模式使用獨立位置與旋轉，離開時還原原本的鏡位。
+let droneCam = null;
+function resetDrone() {
+  const d = droneCam;
+  d.yaw = yaw;
+  d.pitch = -0.48;
+  d.fov = 58;
+  d.pos.copy(p).add(V(12 * sin(yaw), 8, 12 * cos(yaw)));
+  d.velocity.set(0, 0, 0);
+}
+function startDirector() {
+  if (mode !== "cheats") return;
+  droneCam = {
+    pos: V(),
+    velocity: V(),
+    pad: [],
+    live: true,
+    origin: cam.position.clone(),
+    rotation: cam.quaternion.clone(),
+    lens: cam.fov,
+    fog: scene.fog.density,
+  };
+  mode = "director";
+  keys = {};
+  pressed = firing = false;
+  still = false;
+  $("panel").style.display = $("hud").style.display = "none";
+  document.body.classList.add("filming");
+  resetDrone();
+  last = performance.now();
+  lock();
+}
+function stopDirector() {
+  const d = droneCam;
+  if (!d) return;
+  cam.position.copy(d.origin);
+  cam.quaternion.copy(d.rotation);
+  cam.fov = d.lens;
+  cam.updateProjectionMatrix();
+  scene.fog.density = d.fog;
+  document.body.classList.remove("filming", "cleanShot");
+  droneCam = null;
+  lightTime = 0;
+  ambience();
+  resume();
+}
+function directorKey(k) {
+  if (k === "KeyK" || k === "Escape") stopDirector();
+  if (k === "KeyU") document.body.classList.toggle("cleanShot");
+  if (k === "KeyT") droneCam.live = !droneCam.live;
+  if (k === "KeyF") resetDrone();
+  if (k === "KeyR" && ride) switchCarRadioSong();
+}
 window.addEventListener(
   "wheel",
   (e) => {
-    if (overhead && mode === "play" && !inside && !glide) {
-      e.preventDefault();
-      skyHeight = clamp(skyHeight * Math.exp(clamp(e.deltaY, -150, 150) * 0.0018), 15, 72);
-    }
+    if (mode !== "director") return;
+    e.preventDefault();
+    droneCam.fov = clamp(droneCam.fov + clamp(e.deltaY * 0.04, -5, 5), 15, 100);
   },
   { passive: false },
 );
-function toggleSky() {
-  overhead = !overhead;
-  tracking = false;
-  blendCam = 0;
-  orbit = tilt = freeLook = pitch = 0;
-  resume();
-  say(overhead ? "上帝視角　·　滾輪縮放　／　K 關閉" : "已恢復一般視角", 2);
+function directorFrame(dt) {
+  const d = droneCam,
+    [x = 0, y = 0, rx = 0, ry = 0, lift = 0, boost = false, zoom = 0] = d.pad;
+  d.yaw = turn(d.yaw + (axis("ArrowLeft", "ArrowRight") - rx) * dt * 1.95);
+  d.pitch = clamp(
+    d.pitch + (axis("ArrowUp", "ArrowDown") - ry) * dt * 1.5,
+    -pi / 2,
+    pi / 2,
+  );
+  d.fov = clamp(d.fov + dt * 42 * (zoom + axis("KeyX", "KeyZ")), 15, 100);
+  cam.rotation.set(d.pitch, d.yaw, 0, "YXZ");
+  const speed =
+    keys.ShiftLeft || keys.ShiftRight || boost ? 68 : keys.KeyC ? 3 : 17;
+  const v = V(
+    axis("KeyD", "KeyA") + x,
+    0,
+    axis("KeyS", "KeyW") + y,
+  ).applyAxisAngle(V(0, 1, 0), d.yaw);
+  v.y = axis("KeyQ", "KeyE") + lift;
+  if (v.length() > 1) v.normalize();
+  d.velocity.lerp(v.multiplyScalar(speed), 1 - Math.exp(-9 * dt));
+  d.pos.addScaledVector(d.velocity, dt);
+  d.pos.y = clamp(d.pos.y, 0.32, 500);
+  cam.position.copy(d.pos);
+  if (cam.fov !== d.fov) {
+    cam.fov = d.fov;
+    cam.updateProjectionMatrix();
+  }
+  if (d.live) {
+    const steps = Math.ceil(dt / 0.025) || 1;
+    for (let j = 0; j < steps; j++) {
+      traffic(dt / steps);
+      stepPeople(dt / steps);
+    }
+    weather(dt);
+  }
+  if (rain.visible) rain.position.copy(d.pos);
+  scene.fog.density = d.fog / (1 + d.pos.y * 0.009);
+  hero.visible = !ride;
+  trace.visible = ring.visible = beacon.visible = false;
+  for (const o of people) o.visible = dist(o.position, d.pos) < 165;
+  for (const o of cars)
+    o.visible =
+      o === ride || (o.position.x < 800 && dist(o.position, d.pos) < 290);
+  streetLights(dt);
+  $("lensInfo").textContent =
+    (d.live ? "LIVE" : "HOLD") +
+    "　" +
+    Math.round(d.pos.y) +
+    " m　" +
+    Math.round(d.fov) +
+    "°　" +
+    Math.round(d.velocity.length()) +
+    " m/s";
+  $("flightHelp").textContent = padLive
+    ? "左桿 移動　右桿 轉向　RT / LT 升降　RB 加速　↑ ↓ 變焦　A 定格　Y 復位　X 介面　B 退出"
+    : "WASD 移動　滑鼠 轉向　Q / E 升降　Shift 加速　C 慢移　滾輪 變焦　T 定格　F 復位　U 介面　K 退出";
 }
 let invincible = false,
   unlimited = false,
@@ -2780,7 +2886,8 @@ function cheats() {
   mode = "cheats";
   let flag = (x) => (x ? "　ON" : "　OFF");
   panel("<h2>作弊控制台</h2>", "<p>僅限本次遊玩，讀檔後關閉。按「身旁生成跑車」或直接輸入 CAR。</p>", [
-    ["上帝視角" + flag(overhead), toggleSky],
+    ["導演模式　／　自由飛行", startDirector],
+    ["遊戲介面 U"+flag(!document.body.classList.contains("hideGameHUD")),()=>{document.body.classList.toggle("hideGameHUD");cheats()}],
     [
       "無敵" + flag(invincible),
       () => {
@@ -2987,7 +3094,7 @@ function restore(slot) {
     bank,
     climb,
   } = d);
-  radio = radio === 2 ? 2 : 1;
+  radio = [0,1,2].includes(radio) ? radio : 1;
   p.fromArray(d.p);
   hotCenter = heat ? (d.zone ? V(...d.zone) : p.clone().setY(0)) : null;
   owned = d.owned || [true, true, false, false];
@@ -3024,8 +3131,9 @@ function restore(slot) {
     });
   }
   shot = reload = flash = shake = clock = bump = routeTime = msgTime = 0;
-  trace.visible = overhead = invincible = unlimited = false;
-  skyHeight = 28;
+  document.body.classList.remove("hideGameHUD");
+  trace.visible = invincible = unlimited = false;
+
   saveTimer = 35;
   keys = {};
   start();
@@ -3056,7 +3164,7 @@ function pause() {
   ]);
 }
 window.addEventListener("pagehide", () => {
-  if (mode === "play" && hp > 0) save();
+  if ((mode === "play" || mode === "director") && hp > 0) save();
 });
 function intro() {
   mode = "intro";
@@ -3364,6 +3472,7 @@ function pollPad(dt) {
   padX = padY = padRT = padLT = padUp = 0;
   padFire = padTurbo = padBrake = false;
   if (!gp) {
+    if(droneCam)droneCam.pad=[];
     if (padLive) {
       padLive = false;
       $("padStatus").style.display = "none";
@@ -3390,6 +3499,14 @@ function pollPad(dt) {
     y = dead(gp.axes[1]),
     rx = dead(gp.axes[2]),
     ry = dead(gp.axes[3]);
+  if(mode==="director"){
+    droneCam.pad=[x,y,rx,ry,gp.buttons[7].value-gp.buttons[6].value,down[5],Number(down[13])-Number(down[12])];
+    if(tap(1)||tap(15))return stopDirector();
+    if(tap(2))directorKey("KeyU");
+    if(tap(3))resetDrone();
+    if(tap(0))directorKey("KeyT");
+    return;
+  }
   navDelay -= dt;
   function key(code) {
     onkeydown({ code });
@@ -4330,7 +4447,7 @@ function streetLights(dt) {
   shadeStep();
   if ((lightTime -= dt) > 0) return;
   lightTime = 0.32;
-  let near = posts.filter((o) => o.h == 6.5).sort((a, b) => dist(a, p) - dist(b, p));
+  let near = posts.filter((o) => o.h == 6.5).sort((a, b) => dist(a, droneCam?.pos||p) - dist(b, droneCam?.pos||p));
   flares.forEach(([l, m], i) => {
     let u = near[i];
     l.position.set(u.x, 6.3, u.z);
@@ -4540,7 +4657,7 @@ function hud() {
     '<em><i style="width:' +
     hp +
     '%"></i></em>♫ ' +
-    (sfx.muted ? "已靜音" : slotLabels[currentSlot()] || "關閉") +
+    (sfx.muted ? "已靜音" : slotLabels[currentSlot()] || "電台關閉") +
     (invincible || unlimited ? "　<b>作弊</b>" : "");
   $("tip").innerText =
     (!ride && nearest() ? "F 上車／登機　" : ride ? "F 離開　" : "Shift 跑步　") +
@@ -4548,8 +4665,7 @@ function hud() {
     "M 地圖　" +
     (ride ? "R 電台　" : "") +
     "J 音樂　P 選單";
-  $("dot").style.top = overhead && !inside ? "32%" : "50%";
-  $("dot").innerText = overhead ? "⌃" : "＋";
+  $("dot").innerText = "＋";
   let door = doorway();
   if (door && !glide) $("tip").innerText = "I 進入 " + types[kind(door)] + "　" + $("tip").innerText;
   if (padLive && !air && !glide && !inside)
@@ -4560,10 +4676,7 @@ function hud() {
     $("tip").innerText = padLive
       ? "RT 推力　LT 煞車　左桿飛行　RB 渦輪　Y 跳傘　↑ 導航"
       : "W S 推力／煞車　A D 轉向　Q 或空白鍵爬升　E 俯衝　Shift 渦輪　F 離機　G 導航";
-  if (overhead && !glide)
-    $("tip").innerText =
-      "上帝視角　滾輪縮放　K 關閉　" + (ride ? "F 離開　V 電影視角" : "左右轉向　向正前方射擊");
-  else if (ride) $("tip").innerText += tracking ? "　V 原視角" : "　V 電影視角";
+  if (ride) $("tip").innerText += tracking ? "　V 原視角" : "　V 電影視角";
   if (glide) {
     $("tip").innerText = "降落傘　" + Math.ceil(p.y) + " m　｜　左右轉向　前後調速";
     $("stats").innerText = "安全跳傘　／　自動避障";
@@ -4571,7 +4684,9 @@ function hud() {
   $("dot").style.display = ride || glide ? "none" : "block";
   $("talk").style.display = msgTime > 0 ? "block" : "none";
   $("hit").style.boxShadow = "inset 0 0 110px rgba(255,0,40," + flash * 2 + ")";
-  map($("radar"), false);
+  if(document.body.classList.contains("hideGameHUD")){
+    beacon.visible=ring.visible=false;
+  }else map($("radar"), false);
 }
 ambience();
 intro();
@@ -4599,6 +4714,8 @@ function frame(now) {
   if (mode === "cinema") {
     filmStep(dt);
     still = false;
+  } else if (mode === "director") {
+    directorFrame(dt);still=false;
   } else if (mode === "credits") {
     creditsStep(dt);
     still = false;
@@ -4609,8 +4726,9 @@ function frame(now) {
   } else if (still) return;
   else still = true;
   sky.position.copy(cam.position);
-  sun.position.copy(p).add(V(-65, 38, -88));
-  sun.target.position.copy(p);
+  const focus=droneCam?cam.position.clone().setY(0):p;
+  sun.position.copy(focus).add(V(-65, 38, -88));
+  sun.target.position.copy(focus);
   gl.render(inside ? roomScene : scene, cam);
 }
 let halted = false;
