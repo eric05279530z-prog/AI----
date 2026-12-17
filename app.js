@@ -246,13 +246,13 @@ window.addEventListener("resize", paintCoast);
 loadThree();
 const bundledTracks = readTracks();
 const CUSTOM_MUSIC_SLOTS = {
-  radioSong1: "music/0.mp3", // 車內電台第 1 首歌 (按 R 鍵切換)
-  radioSong2: "music/C.mp3", // 車內電台第 2 首歌 (按 R 鍵切換)
-  menu: "music/start.mp3", // 開頭標題畫面音樂
-  freeroam: "music/W.mp3", // 徒步探索城市音樂
-  interior: "music/R.mp3", // 建築物室內背景音樂
-  wanted: "music/move.mp3", // 警匪追逐與逃離紅圈緊張音樂
-  credits: "music/end.mp3", // 主角犧牲結局與工作人員名單音樂
+  radioSong1: "assets/music/0.mp3", // 車內電台第 1 首歌 (按 R 鍵切換)
+  radioSong2: "assets/music/C.mp3", // 車內電台第 2 首歌 (按 R 鍵切換)
+  menu: "assets/music/start.mp3", // 開頭標題畫面音樂
+  freeroam: "assets/music/Ｗ.mp3", // 徒步探索城市音樂
+  interior: "assets/music/R.mp3", // 建築物室內背景音樂
+  wanted: "assets/music/move.mp3", // 警匪追逐與逃離紅圈緊張音樂
+  credits: "assets/music/end.mp3", // 主角犧牲結局與工作人員名單音樂
 };
 
 // =========================================================================
@@ -291,7 +291,7 @@ class ViceRadioAndSFXEngine {
     Object.keys(this.audioEls).forEach((k) => {
       const el = this.audioEls[k];
       const path = CUSTOM_MUSIC_SLOTS[k];
-      el.src = typeof bundledTracks === "undefined" ? path : bundledTracks[path] || path;
+      el.src = path;
       el.volume = 0;
     });
   }
@@ -3135,7 +3135,14 @@ function activateIdent() {
     audio = sfx.ctx;
     if (audio && !sfx.muted) {
       if (audio.state === "suspended") audio.resume().catch(() => {});
-      stopIdentSound = playStudioSound(audio, sfx.master);
+      const introSound = new Audio("Asset/easy.mp3");
+introSound.volume = 0.8;
+introSound.play().catch(console.warn);
+
+stopIdentSound = () => {
+  introSound.pause();
+  introSound.currentTime = 0;
+};
     }
   } catch (error) {
     console.warn("開場音效無法播放", error);
@@ -3338,7 +3345,7 @@ function credits() {
       [
         ["製作人", "沈昱呈", "PRODUCER"],
         ["美術指導", "沈昱呈", "ART DIRECTOR"],
-        ["音樂製作", "陳定緯", "MUSIC PRODUCER"],
+        ["專案管理", "陳定緯", "PROJECT MANAGER"],
         ["品質測試", "陳定緯", "QUALITY ASSURANCE"],
       ]
         .map(
