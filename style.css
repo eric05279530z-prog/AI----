@@ -702,3 +702,5 @@ button.padfocus {
     bottom: 2vh;
   }
 }
+
+#audioNotice { position:fixed;z-index:99;top:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;pointer-events:none;color:#ffdfb3;background:#151122ef;border-left:3px solid #ff865e;padding:10px 16px;font:600 13px system-ui;border-radius:5px }
