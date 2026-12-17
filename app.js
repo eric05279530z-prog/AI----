@@ -1467,6 +1467,7 @@ onkeydown = (e) => {
   if (k == "KeyB") return say(save("manual") ? "手動存檔完成" : "儲存失敗");
   if (k == "KeyK") return cheats();
   if (k === "KeyV" && ride) {
+    overhead = false;
     tracking = !tracking;
     orbit = tilt = freeLook = 0;
     if (tracking) takeTime = 0;
@@ -1474,6 +1475,7 @@ onkeydown = (e) => {
     return;
   }
   if (k == "KeyC") {
+    overhead = false;
     tracking = false;
     viewMode = (viewMode + 1) % 3;
     tilt = orbit = 0;
@@ -1569,25 +1571,45 @@ function fire() {
   trace.material.color.setHex(tints[gun]);
   if (gun > 1) tone(gun === 2 ? 880 : 330, 0.26, 0.1, "triangle", 70);
   else sfx.playShot(gun === 1 ? 3 : 1);
-  let d = cam.getWorldDirection(V()),
-    a = cam.position,
-    len = wall(a, d, 140),
+  // 一般視角從準星選取目標，俯視時沿角色的正面射擊。
+  let muzzle = p.clone().add(V(0, 1.32, 0));
+  let a = overhead ? muzzle : cam.position;
+  let d = overhead ? V(-sin(yaw), 0, -cos(yaw)) : cam.getWorldDirection(V());
+  let len = wall(a, d, 140),
     enemy = null;
-  for (let o of [...people, ...cops, ...drones]) {
-    if (o.dead) continue;
-    let r = o.life !== undefined ? 1.24 : 0.61,
-      v = o.position.clone();
-    if (!drones.includes(o)) v.y += 1;
-    let u = ray.intersectSphere(new T.Sphere(v, r), V());
-    if (u && a.distanceTo(u) < len) {
-      len = a.distanceTo(u);
-      enemy = o;
+  for (const o of [...people, ...cops, ...drones]) {
+    if (o.dead || !o.visible) continue;
+    const pedestrian = o.life === undefined;
+    const center = o.position.clone();
+    if (overhead && drones.includes(o)) center.y = muzzle.y;
+    if (!drones.includes(o)) center.y += pedestrian ? 0.94 : 1;
+    const shape = pedestrian
+      ? new T.Box3().setFromCenterAndSize(center, V(0.86, 1.88, 0.86))
+      : new T.Sphere(center, 1.24);
+    const u = pedestrian ? ray.intersectBox(shape, V()) : ray.intersectSphere(shape, V());
+    if (!u || a.distanceTo(u) >= len || u.clone().sub(muzzle).dot(d) <= 0) continue;
+    len = a.distanceTo(u);
+    enemy = o;
+  }
+  let end = a.clone().addScaledVector(d, len);
+  const path = end.clone().sub(muzzle),
+    reach = path.length();
+  const limit = wall(muzzle, path.normalize(), reach);
+  if (limit < reach - 0.001) {
+    enemy = null;
+    end.copy(muzzle).addScaledVector(path, limit);
+  }
+  if (overhead && enemy && drones.includes(enemy)) {
+    end.copy(enemy.position);
+    const delta = end.clone().sub(muzzle),
+      range = delta.length(),
+      span = wall(muzzle, delta.normalize(), range);
+    if (span < range - 0.001) {
+      enemy = null;
+      end.copy(muzzle).addScaledVector(delta, span);
     }
   }
-  trace.geometry.setFromPoints([
-    hero.localToWorld(V(0.29, 1.45, -0.94)),
-    a.clone().addScaledVector(d, len),
-  ]);
+  trace.geometry.setFromPoints([muzzle, end]);
   trace.visible = true;
   if (enemy && drones.includes(enemy)) {
     enemy.life = max(0, enemy.life - power[gun]);
@@ -1598,14 +1620,17 @@ function fire() {
       if (!drones.length) next();
     }
   } else {
-    wanted(min(5, heat + (enemy ? 1 : 0)) || 1);
+    wanted(min(5, max(enemy && people.includes(enemy) ? 2 : 1, heat + (enemy ? 1 : 0))));
     if (enemy) {
       if (cops.includes(enemy)) {
         if ((enemy.life -= power[gun]) <= 0) {
           scene.remove(enemy);
           cops.splice(cops.indexOf(enemy), 1);
         }
-      } else enemy.flee = 8;
+      } else {
+        fallPedestrian(enemy, d);
+        say("行人死亡　·　警方已接獲通報", 1.6);
+      }
     }
   }
 }
@@ -1760,6 +1785,19 @@ function crowdAt(q, except, r) {
     (o) => o !== except && !o.dead && (o.position.x - q.x) ** 2 + (o.position.z - q.z) ** 2 < r * r,
   );
 }
+function fallPedestrian(o, direction) {
+  const pos = o.position;
+  o.dead = true;
+  o.fall = 0;
+  o.flee = 0;
+  o.walk(0);
+  o.down(0);
+  o.rotation.order = "YXZ";
+  o.rotation.y = Math.atan2(direction.x, direction.z);
+  o.floorY = blocks.some((b) => abs(pos.x - b.x) < 12.2 && abs(pos.z - b.z) < 12.2) ? 0.114 : 0.012;
+  o.visible = dist(p, pos) < 73;
+  for (const other of people) if (!other.dead && dist(pos, other.position) < 14) other.flee = 5;
+}
 function pedestrianImpact(car, q, a, velocity) {
   if (q.y > 1.65 || velocity.lengthSq() < 0.01) return 0;
   let radius = car === plane ? 8.6 : 3.1,
@@ -1770,15 +1808,7 @@ function pedestrianImpact(car, q, a, velocity) {
     if (o.dead || abs(pos.x - q.x) > radius || abs(pos.z - q.z) > radius) continue;
     shape ??= footprint(car, q, a);
     if (!shape.some(([x, z, r]) => (x - pos.x) ** 2 + (z - pos.z) ** 2 < (r + 0.28) ** 2)) continue;
-    o.dead = true;
-    o.fall = 0;
-    o.flee = 0;
-    o.walk(0);
-    o.down(0);
-    o.rotation.order = "YXZ";
-    o.rotation.y = Math.atan2(velocity.x, velocity.z);
-    o.floorY = blocks.some((b) => abs(pos.x - b.x) < 12.2 && abs(pos.z - b.z) < 12.2) ? 0.114 : 0.012;
-    o.visible = dist(p, pos) < 73;
+    fallPedestrian(o, velocity);
     count++;
     if (car === ride) {
       wanted(min(5, max(2, heat + 1)));
@@ -1786,7 +1816,6 @@ function pedestrianImpact(car, q, a, velocity) {
       sfx.playImpact(true);
       say("行人死亡　·　警方已接獲通報", 2);
     }
-    for (let other of people) if (!other.dead && dist(pos, other.position) < 14) other.flee = 5;
   }
   return count;
 }
@@ -2027,6 +2056,17 @@ function traffic(dt) {
   }
 }
 function cameraStep(dt) {
+  if (overhead) {
+    if (cam.fov !== 60) {
+      cam.fov = 60;
+      cam.updateProjectionMatrix();
+    }
+    cam.position.copy(p);
+    cam.position.y += skyHeight * (ride === plane ? 1.65 : ride ? 1.2 : 1);
+    cam.rotation.set(-pi / 2, yaw, 0, "YXZ");
+    hero.visible = !ride;
+    return;
+  }
   let air = ride === plane;
   if (ride) {
     freeLook -= dt;
@@ -2468,6 +2508,27 @@ function navStep(dt) {
     "　·　" +
     skyState[climate];
 }
+// 上帝視角只改變鏡頭，無敵由另一個選項控制。
+let overhead = false,
+  skyHeight = 28;
+window.addEventListener(
+  "wheel",
+  (e) => {
+    if (overhead && mode === "play" && !inside && !glide) {
+      e.preventDefault();
+      skyHeight = clamp(skyHeight * Math.exp(clamp(e.deltaY, -150, 150) * 0.0018), 15, 72);
+    }
+  },
+  { passive: false },
+);
+function toggleSky() {
+  overhead = !overhead;
+  tracking = false;
+  blendCam = 0;
+  orbit = tilt = freeLook = pitch = 0;
+  resume();
+  say(overhead ? "上帝視角　·　滾輪縮放　／　K 關閉" : "已恢復一般視角", 2);
+}
 let invincible = false,
   unlimited = false,
   saveTimer = 35,
@@ -2480,6 +2541,7 @@ function cheats() {
   mode = "cheats";
   let flag = (x) => (x ? "　ON" : "　OFF");
   panel("<h2>作弊控制台</h2>", "<p>僅限本次遊玩，讀檔後關閉。按「身旁生成跑車」或直接輸入 CAR。</p>", [
+    ["上帝視角" + flag(overhead), toggleSky],
     [
       "無敵" + flag(invincible),
       () => {
@@ -2723,7 +2785,8 @@ function restore(slot) {
     });
   }
   shot = reload = flash = shake = clock = bump = routeTime = msgTime = 0;
-  trace.visible = invincible = unlimited = false;
+  trace.visible = overhead = invincible = unlimited = false;
+  skyHeight = 28;
   saveTimer = 35;
   keys = {};
   start();
@@ -2759,7 +2822,7 @@ window.addEventListener("pagehide", () => {
 function intro() {
   mode = "intro";
   panel(
-    "<h1>DEAD<br>AIR</h1><h2>死訊頻道　<small>07　/　RED ZONE</small></h2>",
+    "<h1>DEAD<br>AIR</h1><h2>死訊頻道　<small>08　/　SKYLINE</small></h2>",
     "<p>凌晨三點，電台宣讀了妹妹的死訊。<br>三分鐘後，她打來了。</p>",
     [
       ["新遊戲　▶", newGame],
@@ -4288,7 +4351,8 @@ function hud() {
     "M 地圖　" +
     (ride ? "R 電台　" : "") +
     "J 音樂　P 選單";
-  $("dot").innerText = "＋";
+  $("dot").style.top = overhead && !inside ? "32%" : "50%";
+  $("dot").innerText = overhead ? "⌃" : "＋";
   let door = doorway();
   if (door && !glide) $("tip").innerText = "I 進入 " + types[kind(door)] + "　" + $("tip").innerText;
   if (padLive && !air && !glide && !inside)
@@ -4299,7 +4363,10 @@ function hud() {
     $("tip").innerText = padLive
       ? "RT 推力　LT 煞車　左桿飛行　RB 渦輪　Y 跳傘　↑ 導航"
       : "W S 推力／煞車　A D 轉向　Q 或空白鍵爬升　E 俯衝　Shift 渦輪　F 離機　G 導航";
-  if (ride) $("tip").innerText += tracking ? "　V 原視角" : "　V 電影視角";
+  if (overhead && !glide)
+    $("tip").innerText =
+      "上帝視角　滾輪縮放　K 關閉　" + (ride ? "F 離開　V 電影視角" : "左右轉向　向正前方射擊");
+  else if (ride) $("tip").innerText += tracking ? "　V 原視角" : "　V 電影視角";
   if (glide) {
     $("tip").innerText = "降落傘　" + Math.ceil(p.y) + " m　｜　左右轉向　前後調速";
     $("stats").innerText = "安全跳傘　／　自動避障";
