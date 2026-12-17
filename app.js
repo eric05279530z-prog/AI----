@@ -1,3 +1,246 @@
+// 海霧市 • 片頭插畫，獨立亂數避免影響遊戲
+function paintCoast() {
+  const sheet = document.getElementById("coast");
+  if (!document.getElementById("ident").classList.contains("waiting")) return;
+  const w = (sheet.width = Math.min(
+      3200,
+      Math.round(innerWidth * Math.min(devicePixelRatio, 2)),
+    )),
+    h = (sheet.height = Math.round((w * innerHeight) / innerWidth));
+  const c = sheet.getContext("2d");
+  let seed = 167;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const fill = (color, x, y, a, b) => {
+    c.fillStyle = color;
+    c.fillRect(x, y, a, b);
+  };
+  function gradient(g, ...colors) {
+    colors.forEach((color, i) =>
+      g.addColorStop(i / (colors.length - 1), color),
+    );
+    return g;
+  }
+  function line(x, y, X, Y, color, t = 1) {
+    c.strokeStyle = color;
+    c.lineWidth = t;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(X, Y);
+    c.stroke();
+  }
+  function dot(x, y, r, color) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  const u = Math.min(h / 850, w / 1000),
+    sea = h * 0.714,
+    sx = w * 0.713,
+    sy = sea - 172 * u;
+  fill(
+    gradient(
+      c.createLinearGradient(0, 0, 0, sea),
+      "#070d24",
+      "#231d46",
+      "#6a365d",
+      "#dd5762",
+      "#ffab6a",
+    ),
+    0,
+    0,
+    w,
+    h,
+  );
+  for (let i = 0; i < 520; i++)
+    dot(rnd() * w, rnd() * sea * 0.74, rnd() * 1.1 * u, "#ffefd666");
+  dot(
+    sx,
+    sy,
+    430 * u,
+    gradient(
+      c.createRadialGradient(sx, sy, 0, sx, sy, 430 * u),
+      "#ffcd76",
+      "#ff784551",
+      "#ff7a4500",
+    ),
+  );
+  dot(
+    sx,
+    sy,
+    119 * u,
+    gradient(
+      c.createLinearGradient(0, sy - 120 * u, 0, sy + 109 * u),
+      "#fff8c3",
+      "#ffca72",
+      "#ff6660",
+    ),
+  );
+  for (let i = 0; i < 9; i++)
+    fill(
+      "#d85660aa",
+      sx - 123 * u,
+      sy + u * (13 + i * 13),
+      246 * u,
+      u * (1 + i * 0.58),
+    );
+  for (let i = 0; i < 105; i++) {
+    const x = rnd() * w,
+      y = sea * (0.29 + 0.6 * rnd()),
+      a = u * (35 + 220 * rnd());
+    fill(
+      gradient(
+        c.createLinearGradient(x, y, x + a, y),
+        "#ff9e8100",
+        "#ffae821b",
+        "#ff9e8100",
+      ),
+      x,
+      y,
+      a,
+      u * (1 + rnd() * 6),
+    );
+  }
+  for (let j = 0; j < 3; j++) {
+    let color = ["#93405e", "#592c50", "#312041"][j];
+    for (let x = 0; x < w; x++) {
+      let q = x / u;
+      let y =
+        sea -
+        u *
+          ((3 - j) * 26 +
+            22 * Math.sin(q * 0.012 + j) +
+            6 * Math.sin(q * 0.056) +
+            rnd() * 4);
+      fill(color, x, y, 1, sea - y + 1);
+    }
+  }
+  fill(
+    gradient(
+      c.createLinearGradient(0, sea, 0, h),
+      "#933b59",
+      "#332245",
+      "#0a1024",
+      "#070a18",
+    ),
+    0,
+    sea,
+    w,
+    h - sea,
+  );
+  for (let i = 0; i < 2600; i++) {
+    let t = rnd(),
+      x = rnd() * w;
+    fill(
+      Math.abs(x - sx) < (rnd() * 100 + 30) * u ? "#ffa97885" : "#140e3469",
+      x,
+      sea + t * (h - sea),
+      u * (3 + rnd() * 44),
+      u * (1 + t * 2),
+    );
+  }
+  for (let l = 0; l < 2; l++)
+    for (let x = 0; x < w;) {
+      let a = (8 + rnd() * 29) * u,
+        b =
+          u *
+          (9 + rnd() ** 3 * (l ? 95 : 150)) *
+          (0.32 + Math.min(1, Math.abs(x - sx) / (250 * u))),
+        y = sea - b,
+        col = l ? "#12122b" : "#342043";
+      fill(col, x, y, a, b + 1);
+      fill(col, x + a * 0.2, y - 5 * u, a * 0.55, 6 * u);
+      if (b > 80 * u) {
+        fill(col, x + a * 0.43, y - 28 * u, 1.5 * u, 29 * u);
+        dot(x + a * 0.43, y - 28 * u, 1.5 * u, "#ff6954");
+      }
+      for (let i = x + 2 * u; i < x + a - 2 * u; i += 5 * u)
+        for (let k = y + 3 * u; k < sea; k += 6 * u)
+          if (rnd() < 0.23)
+            fill(
+              rnd() < 0.7 ? "#ffc284aa" : "#74ebddbb",
+              i,
+              k,
+              2.4 * u,
+              1.6 * u,
+            );
+      for (let k = 0; k < 18; k++)
+        fill("#ff9b713b", x + rnd() * a, sea + rnd() * b * 0.65, 4 * u, u);
+      x += a + u * rnd() * 3;
+    }
+  const m = w * 0.86,
+    top = sea - u * 360,
+    ink = "#101024";
+  for (let sign of [-1, 1]) {
+    line(m, top, m + sign * 31 * u, sea, ink, 4 * u);
+    line(m, top + 88 * u, m + sign * 171 * u, sea, ink, u);
+    for (let i = 1; i < 15; i++)
+      line(
+        m + sign * i * 2 * u,
+        top + i * 24 * u,
+        m - sign * (i + 1) * 2 * u,
+        top + (i + 1) * 24 * u,
+        ink,
+        1.7 * u,
+      );
+  }
+  fill(ink, m - u, top - 54 * u, 2 * u, 390 * u);
+  for (let i of [40, 54, 125, 206])
+    fill(ink, m - 19 * u, top + i * u, 38 * u, 4 * u);
+  dot(
+    m,
+    top - 54 * u,
+    22 * u,
+    gradient(
+      c.createRadialGradient(m, top - 54 * u, 0, m, top - 54 * u, 22 * u),
+      "#ff463c",
+      "#ff3b4200",
+    ),
+  );
+  dot(m, top - 54 * u, 2 * u, "#ffebad");
+  fill(
+    gradient(
+      c.createLinearGradient(0, 0, w * 0.78, 0),
+      "#080b1afc",
+      "#100e24ce",
+      "#1d12365e",
+      "#10112500",
+    ),
+    0,
+    0,
+    w,
+    h,
+  );
+  const ground = h * 0.858,
+    px = w * 0.887;
+  fill("#060915", w * 0.765, ground, w * 0.235, h - ground);
+  fill("#ea82688c", w * 0.765, ground, w * 0.235, 1);
+  c.save();
+  c.translate(px, ground);
+  c.scale(u, u);
+  c.fillStyle = "#050918";
+  c.fill(
+    new Path2D(
+      "M-6 0L-9 -1L-6 -5L-6 -22L-5 -31L-9 -23L-10 -26L-8 -42L-3 -46L3 -46L8 -42L10 -25L8 -24L5 -34L6 -18L7 -4L10 0L3 0L0 -20L-3 0Z",
+    ),
+  );
+  dot(0, -50, 5, "#060915");
+  line(-8, -41, -3, -46, "#ff936f", 1);
+  c.restore();
+  fill(
+    gradient(
+      c.createLinearGradient(0, h * 0.78, 0, h),
+      "#06091500",
+      "#060915ee",
+    ),
+    0,
+    h * 0.78,
+    w,
+    h * 0.22,
+  );
+}
+paintCoast();
+window.addEventListener("resize", paintCoast);
 // DEAD AIR 97.4 • VS Code 版
 // 搜尋 playStudioSound 修改 E 的開場音效。Three.js 和音樂資料放在檔案最下方。
 loadThree();
@@ -4385,7 +4628,7 @@ hero.visible = false;
 trace.visible = beacon.visible = ring.visible = false;
 mode = "studio";
 $("launch").disabled = false;
-$("launch").textContent = "▶　點擊開始　/　Enter";
+$("launch").textContent = "點擊開始";
 $("ident").onclick = activateIdent;
 $("skip").onclick = skipScene;
 let padClock = performance.now(),

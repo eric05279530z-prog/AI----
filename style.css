@@ -599,18 +599,106 @@ button.padfocus {
 #ident:not(.waiting) #launch {
   display: none;
 }
+#ident:not(.waiting) #coast,
+#ident:not(.waiting) #station {
+  display: none;
+}
+#coast {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#station {
+  position: absolute;
+  left: 8%;
+  top: 46%;
+  transform: translateY(-50%);
+  color: #fff3df;
+}
+#station strong {
+  display: block;
+  transform: skew(-11deg) scaleX(0.87);
+  transform-origin: left;
+  font:
+    1000 min(10.7vw, 21vh)/0.93 "Arial Black",
+    Arial,
+    sans-serif;
+  letter-spacing: -0.085em;
+  -webkit-text-stroke: 0.032em;
+  white-space: nowrap;
+}
+#station em {
+  color: #ff725f;
+  font-style: normal;
+}
+#station b {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: bold clamp(11px, 1vw, 16px) monospace;
+  letter-spacing: 0.16em;
+  margin-bottom: 1.6vh;
+  color: #86f4dd;
+}
+#station b:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #86f4dd;
+  box-shadow: 0 0 12px #5dfbc9;
+}
+#station div {
+  margin-top: 2vh;
+  font: 600 clamp(13px, 1.38vw, 26px) system-ui;
+  letter-spacing: 0.55em;
+}
 #launch {
-  color: #81ffe3;
-  border: 1px solid #84ffe698;
-  border-radius: 50px;
-  padding: 16px 30px;
-  background: #14172d;
-  letter-spacing: 0.13em;
-  font: 600 16px system-ui;
-  box-shadow: 0 0 60px #64ffdf15;
+  position: absolute;
+  bottom: max(12px, 3.1vh);
+  right: max(16px, 3.2vw);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  color: #fff6e9;
+  padding: 8px 0 8px 12px;
+  border: 0;
+  box-shadow: none;
+  font: 600 13px system-ui;
+  letter-spacing: 0.15em;
+  transition: color 0.22s;
+}
+#launch:before {
+  content: "";
+  border: 5px solid transparent;
+  border-left: 8px solid #83f5dc;
+  margin-right: -6px;
+}
+#launch:not(:disabled):after {
+  content: "ENTER ↵";
+  color: #96f2df;
+  border: 1px solid #80ddcc70;
+  border-radius: 4px;
+  padding: 4px 7px;
+  font: 600 10px monospace;
+  letter-spacing: 0.07em;
 }
 #launch:hover,
 #launch:focus-visible {
-  background: #81ffe3;
-  color: #101326;
+  color: #85ffe3;
+  transform: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  #station {
+    top: 27%;
+  }
+  #station strong {
+    font-size: 16vw;
+  }
+  #launch {
+    bottom: 2vh;
+  }
 }
